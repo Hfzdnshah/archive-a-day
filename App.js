@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
+import * as FS from 'expo-file-system/legacy';
 import { VideoView, useVideoPlayer } from 'expo-video';
 
 const KEY = 'aad-v1';
@@ -21,6 +22,8 @@ export default function App() {
   const [all, setAll] = useState([]); // video assets in library
   const [st, setSt] = useState({ done: {}, skipped: {}, last: '', order: 'old' });
   const [info, setInfo] = useState(null);
+  const [play, setPlay] = useState(null); // cached copy, readable by player and share sheet
+  const [copyErr, setCopyErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const persist = useCallback((next) => {
@@ -62,15 +65,27 @@ export default function App() {
   const doneToday = st.last === today();
 
   useEffect(() => {
-    setInfo(null);
+    let dead = false;
+    setInfo(null); setPlay(null); setCopyErr('');
     if (!cur) return;
-    MediaLibrary.getAssetInfoAsync(cur, { shouldDownloadFromNetwork: true }).then(setInfo).catch(() => setInfo(null));
+    const ext = ((cur.filename || '').split('.').pop() || 'mov').toLowerCase();
+    const dest = FS.cacheDirectory + 'cur-' + String(cur.id).replace(/\W/g, '') + '.' + ext;
+    (async () => {
+      try {
+        const i = await MediaLibrary.getAssetInfoAsync(cur, { shouldDownloadFromNetwork: true });
+        if (dead) return;
+        setInfo(i);
+        await FS.copyAsync({ from: i.localUri, to: dest });
+        if (!dead) setPlay(dest);
+      } catch (e) { if (!dead) setCopyErr(String((e && e.message) || e)); }
+    })();
+    return () => { dead = true; FS.deleteAsync(dest, { idempotent: true }).catch(() => {}); };
   }, [cur && cur.id]);
 
   const share = async () => {
-    if (!info || !info.localUri) return Alert.alert('Video belum ada kat phone', 'Video ni dalam iCloud. Buka dalam Photos dulu supaya download.');
+    if (!play) return Alert.alert('Video belum ada kat phone', 'Video ni dalam iCloud. Buka dalam Photos dulu supaya download.');
     try {
-      await Sharing.shareAsync(info.localUri, { mimeType: 'video/quicktime', UTI: 'public.movie' });
+      await Sharing.shareAsync(play, { mimeType: 'video/quicktime', UTI: 'public.movie' });
     } catch (e) { return; }
     Alert.alert('Dah post?', 'Kalau dah, aku tandakan dan delete dari gallery.', [
       { text: 'Belum', style: 'cancel' },
@@ -79,7 +94,8 @@ export default function App() {
   };
 
   const markPosted = async (asset, inf) => {
-    const size = (inf && inf.fileSize) || 0;
+    let size = (inf && inf.fileSize) || 0;
+    try { const fi = await FS.getInfoAsync(play); if (fi.exists && fi.size) size = fi.size; } catch (e) {}
     const next = { ...st, last: today(), done: { ...st.done, [asset.id]: { at: today(), size, name: asset.filename, deleted: false } } };
     persist(next);
     await removeFromGallery(asset.id, next);
@@ -129,9 +145,9 @@ export default function App() {
               <Text style={s.h2}>Video hari ni</Text>
               {!cur ? <Text style={s.mut}>{all.length ? 'Queue habis 🎉' : 'Tiada video dalam gallery.'}</Text> : (
                 <View>
-                  {info && info.localUri ? <Player key={info.localUri} uri={info.localUri} /> : <View style={[s.video, s.center]}><ActivityIndicator /></View>}
+                  {play ? <Player key={play} uri={play} /> : <View style={[s.video, s.center]}>{copyErr ? <Text style={s.warn}>{copyErr}</Text> : <ActivityIndicator />}</View>}
                   <Text style={s.name}>{cur.filename}</Text>
-                  <Text style={s.mut}>Dirakam {fmtDate(cur.creationTime)} · {Math.round(cur.duration)}s{info && info.fileSize ? ' · ' + fmtSize(info.fileSize) : ''}</Text>
+                  <Text style={s.mut}>Dirakam {fmtDate(cur.creationTime)} · {Math.round(cur.duration)}s</Text>
                   {doneToday && <Text style={s.warn}>Hari ni dah post. Ini untuk esok.</Text>}
                   <Pressable style={[s.btn, busy && { opacity: 0.5 }]} disabled={busy} onPress={share}>
                     <Text style={s.bt}>{doneToday ? 'Post lagi hari ni' : 'Share / Post'}</Text>
