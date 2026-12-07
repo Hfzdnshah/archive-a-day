@@ -115,6 +115,8 @@ export default function App() {
   };
 
   const skip = () => persist({ ...st, skipped: { ...st.skipped, [cur.id]: true } });
+  const unskip = (id) => { const sk = { ...st.skipped }; delete sk[id]; persist({ ...st, skipped: sk }); };
+  const skippedList = all.filter((a) => st.skipped[a.id]);
   const setOrder = (o) => persist({ ...st, order: o });
 
   if (!ready) return <View style={s.center}><ActivityIndicator /></View>;
@@ -163,6 +165,17 @@ export default function App() {
                   <View key={id} style={s.row}>
                     <Text style={[s.mut, { flex: 1 }]} numberOfLines={1}>{v.name || id}</Text>
                     <Pressable style={s.small} onPress={() => removeFromGallery(id)}><Text style={s.bt}>Delete</Text></Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+            {skippedList.length > 0 && (
+              <View style={s.card}>
+                <Text style={s.h2}>Skipped ({skippedList.length})</Text>
+                {skippedList.slice(0, 30).map((a) => (
+                  <View key={a.id} style={s.row}>
+                    <Text style={[s.mut, { flex: 1 }]} numberOfLines={1}>{a.filename}</Text>
+                    <Pressable style={s.small} onPress={() => unskip(a.id)}><Text style={s.bt}>Letak balik</Text></Pressable>
                   </View>
                 ))}
               </View>
