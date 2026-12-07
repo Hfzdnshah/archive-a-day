@@ -1,0 +1,17 @@
+name: Publish to Expo Go
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx eas-cli@latest init --non-interactive --force
+      - run: npx eas-cli@latest update:configure --non-interactive --platform ios
+      - run: npx eas-cli@latest update --branch main --message "${{ github.sha }}" --platform ios --non-interactive
