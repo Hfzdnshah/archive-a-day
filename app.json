@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Archive a Day",
+    "slug": "archive-a-day",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.hafiz.archiveaday",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Akses video gallery untuk pilih video harian.",
+          "savePhotosPermission": "Perlu untuk delete video yang dah di-post."
+        }
+      ],
+      "expo-video"
+    ]
+  }
+}
