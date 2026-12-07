@@ -1,6 +1,7 @@
 name: Publish to Expo Go
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
   workflow_dispatch:
 jobs:
   publish:
@@ -10,8 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
+        with:
+          node-version: 22
+      - run: npm install
       - run: npx eas-cli@latest init --non-interactive --force
       - run: npx eas-cli@latest update:configure --non-interactive --platform ios
-      - run: npx eas-cli@latest update --branch main --message "${{ github.sha }}" --platform ios --non-interactive
+      - run: npx eas-cli@latest update --branch main --message "auto" --platform ios --non-interactive
