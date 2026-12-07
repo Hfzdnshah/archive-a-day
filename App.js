@@ -64,10 +64,8 @@ export default function App() {
   useEffect(() => {
     setInfo(null);
     if (!cur) return;
-    MediaLibrary.getAssetInfoAsync(cur, { shouldDownloadFromNetwork: false }).then(setInfo).catch(() => setInfo(null));
+    MediaLibrary.getAssetInfoAsync(cur, { shouldDownloadFromNetwork: true }).then(setInfo).catch(() => setInfo(null));
   }, [cur && cur.id]);
-
-  const player = useVideoPlayer(info && info.localUri ? info.localUri : null, (p) => { p.muted = true; });
 
   const share = async () => {
     if (!info || !info.localUri) return Alert.alert('Video belum ada kat phone', 'Video ni dalam iCloud. Buka dalam Photos dulu supaya download.');
@@ -131,7 +129,7 @@ export default function App() {
               <Text style={s.h2}>Video hari ni</Text>
               {!cur ? <Text style={s.mut}>{all.length ? 'Queue habis 🎉' : 'Tiada video dalam gallery.'}</Text> : (
                 <View>
-                  {info && info.localUri ? <VideoView player={player} style={s.video} nativeControls contentFit="contain" /> : <View style={[s.video, s.center]}><ActivityIndicator /></View>}
+                  {info && info.localUri ? <Player key={info.localUri} uri={info.localUri} /> : <View style={[s.video, s.center]}><ActivityIndicator /></View>}
                   <Text style={s.name}>{cur.filename}</Text>
                   <Text style={s.mut}>Dirakam {fmtDate(cur.creationTime)} · {Math.round(cur.duration)}s{info && info.fileSize ? ' · ' + fmtSize(info.fileSize) : ''}</Text>
                   {doneToday && <Text style={s.warn}>Hari ni dah post. Ini untuk esok.</Text>}
@@ -169,6 +167,21 @@ export default function App() {
         ListFooterComponent={<Text style={[s.mut, { marginTop: 14, fontSize: 12 }]}>Video yang di-delete masuk "Recently Deleted" dalam Photos 30 hari. Buka album tu → Select → Delete All, baru memori betul-betul bebas.</Text>}
       />
     </SafeAreaView>
+  );
+}
+
+function Player({ uri }) {
+  const [err, setErr] = useState('');
+  const player = useVideoPlayer(uri, (p) => { p.muted = true; });
+  useEffect(() => {
+    const sub = player.addListener('statusChange', (e) => { if (e.status === 'error') setErr(String((e.error && e.error.message) || 'error')); });
+    return () => sub.remove();
+  }, [player]);
+  return (
+    <View>
+      <VideoView player={player} style={s.video} nativeControls contentFit="contain" />
+      {!!err && <Text style={s.warn}>Video error: {err}</Text>}
+    </View>
   );
 }
 
